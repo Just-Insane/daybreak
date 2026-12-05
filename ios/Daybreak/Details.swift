@@ -191,7 +191,10 @@ struct DetailView: View {
         .background(Palette.background)
         .navigationTitle("Details")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { detailToolbar }
+        .safeAreaInset(edge: .bottom, spacing: 0) { detailActions }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { saveArticle }
+        }
         .sheet(item: $sheet) { current in sheetContent(current) }
         .task {
             do { detail = try await client.detail(item) }
@@ -284,30 +287,50 @@ struct DetailView: View {
         }
     }
 
-    @ToolbarContentBuilder private var detailToolbar: some ToolbarContent {
+    @ViewBuilder private var detailActions: some View {
         if item.service == "Mail" {
-            ToolbarItemGroup(placement: .bottomBar) {
-                action("Reply", icon: "arrowshape.turn.up.left", sheet: .reply)
-                Spacer()
-                Button {
-                    workspace.file(item.id, in: "Archive")
-                    dismiss()
-                } label: { Label("Archive", systemImage: "archivebox") }
-                Spacer()
-                action("Move", icon: "folder", sheet: .move)
-                Spacer()
-                action("Ask assistant", icon: "sparkles", sheet: .assistant)
-            }
+            mailActions
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity)
+                .background(.regularMaterial)
         } else if item.service == "Chat" {
-            ToolbarItem(placement: .bottomBar) {
-                action("Ask assistant", icon: "sparkles", sheet: .assistant)
-            }
-        } else if item.service == "RSS" {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { workspace.toggleSaved(item.id) } label: {
-                    Label(workspace.saved(item.id) ? "Remove saved" : "Save",
-                          systemImage: workspace.saved(item.id) ? "bookmark.fill" : "bookmark")
-                }
+            action("Ask assistant", icon: "sparkles", sheet: .assistant)
+                .padding(12)
+                .frame(maxWidth: .infinity)
+                .background(.regularMaterial)
+        }
+    }
+
+    private var mailActions: some View {
+        HStack {
+            action("Reply", icon: "arrowshape.turn.up.left", sheet: .reply)
+            Spacer()
+            archiveButton
+            Spacer()
+            action("Move", icon: "folder", sheet: .move)
+            Spacer()
+            action("Ask assistant", icon: "sparkles", sheet: .assistant)
+        }
+        .labelStyle(.iconOnly)
+        .font(.title3)
+    }
+
+    private var archiveButton: some View {
+        Button {
+            workspace.file(item.id, in: "Archive")
+            dismiss()
+        } label: {
+            Label("Archive", systemImage: "archivebox")
+                .frame(minWidth: 44, minHeight: 44)
+        }
+    }
+
+    @ViewBuilder private var saveArticle: some View {
+        if item.service == "RSS" {
+            Button { workspace.toggleSaved(item.id) } label: {
+                Label(workspace.saved(item.id) ? "Remove saved" : "Save",
+                      systemImage: workspace.saved(item.id) ? "bookmark.fill" : "bookmark")
             }
         }
     }
@@ -330,7 +353,10 @@ struct DetailView: View {
     }
 
     private func action(_ label: String, icon: String, sheet target: DetailSheet) -> some View {
-        Button { sheet = target } label: { Label(label, systemImage: icon) }
+        Button { sheet = target } label: {
+            Label(label, systemImage: icon)
+                .frame(minWidth: 44, minHeight: 44)
+        }
     }
 
     private func messageCard(_ sender: String, text: String) -> some View {
