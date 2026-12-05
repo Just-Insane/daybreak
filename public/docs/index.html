@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daybreak · Documentation</title>
+<link rel="stylesheet" href="/style.css">
+<main>
+  <p class="label">Open-source dashboard</p>
+  <h1>Daybreak docs</h1>
+  <p>Daybreak brings an Inbox and a mixed-source Feed together in a web demo and native iOS app.</p>
+  <h2>Run locally</h2>
+  <pre>npm ci
+npm test
+npm run dev</pre>
+  <p>Open the local address printed by the development server. Run <code>npm run dev:docs</code> for these docs.</p>
+  <h2>iOS</h2>
+  <p>From <code>ios/</code>, run <code>xcodegen generate</code> and open <code>Daybreak.xcodeproj</code>. The simulator uses bundled fixtures. Set <code>DAYBREAK_API_BASE_URL</code> in the Xcode scheme environment to connect it to the demo API.</p>
+  <h2>Connectors and actors</h2>
+  <p>A connector owns the account and maps source data into app items. Actors take scoped input and return suggestions. The public Worker uses only fictional fixtures. A live deployment would add identity, account scopes and authorized source adapters.</p>
+  <h2>API</h2>
+  <ul><li><code>GET /v1/inbox</code></li><li><code>GET /v1/feed</code></li><li><code>GET /v1/items/{id}</code></li><li><code>GET /v1/sources</code></li><li><code>POST /v1/demo/suggestions</code> for fixture drafts.</li></ul>
+</main>
+</html>

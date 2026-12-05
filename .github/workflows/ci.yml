@@ -1,0 +1,28 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx wrangler deploy --dry-run --outdir /tmp/daybreak-demo -c deploy/demo.jsonc
+      - run: npx wrangler deploy --dry-run --outdir /tmp/daybreak-docs -c deploy/docs.jsonc
+  ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - working-directory: ios
+        run: |
+          xcodegen generate
+          xcodebuild -project Daybreak.xcodeproj -scheme Daybreak -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build

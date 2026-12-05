@@ -1,0 +1,15 @@
+{
+  "name": "daybreak-open",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test",
+    "dev": "wrangler dev -c deploy/demo.jsonc",
+    "dev:docs": "wrangler dev -c deploy/docs.jsonc --port 8788",
+    "deploy:demo": "wrangler deploy -c deploy/demo.jsonc",
+    "deploy:docs": "wrangler deploy -c deploy/docs.jsonc"
+  },
+  "devDependencies": { "wrangler": "4.171.0" }
+}

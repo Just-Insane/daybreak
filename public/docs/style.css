@@ -1,0 +1,31 @@
+:root{color-scheme:dark;--bg:#151517;--surface:#202023;--ink:#f4f1ec;--muted:#b4afb0;--line:#36363a;--accent:#ffc377;font-family:system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+*{box-sizing:border-box}
+body{margin:0}
+button{font:inherit;color:inherit;border:1px solid var(--line);background:var(--surface);border-radius:.7rem;padding:.62rem .88rem;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:.75rem;border-bottom:1px solid var(--line);padding:.8rem max(1rem,calc((100% - 44rem)/2));white-space:nowrap}
+.brand{font-weight:730;letter-spacing:-.025em}.mode{color:var(--muted);font-size:.75rem;margin-left:.6rem}
+main{max-width:46rem;margin:auto;padding:1.3rem 1rem 6rem}
+.intro{margin-bottom:1.4rem}
+h1{font-size:clamp(2.2rem,7vw,3.4rem);margin:.15rem 0;letter-spacing:-.055em}
+h2{margin:1.5rem 0 .45rem;font-size:1.1rem}
+.label,.meta,.status{font-size:.8rem;color:var(--muted)}
+.label{color:var(--accent);margin:0}
+.intro p:last-child,.desc,#coverage{color:var(--muted);margin:.25rem 0}
+.row{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:.85rem .1rem}
+.row:hover{background:var(--surface)}
+.row span{display:block}
+.title{font-weight:650;margin:.12rem 0}
+.marker{font-size:.8rem;color:var(--accent);margin:.75rem 0;display:flex;gap:.5rem;align-items:center}
+.marker::before,.marker::after{content:"";flex:1;border-top:1px solid var(--line)}
+nav{position:fixed;inset:auto 0 0;display:flex;justify-content:center;gap:.65rem;padding:.55rem 1rem max(.55rem,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:rgba(25,25,27,.96)}
+nav button{min-width:7rem}
+[aria-current=page]{color:var(--accent);border-color:var(--accent)}
+.badge{margin-left:.3rem;color:var(--accent)}
+dialog{width:min(34rem,calc(100% - 1.6rem));border:1px solid var(--line);border-radius:1rem;background:var(--surface);padding:1rem}
+dialog::backdrop{background:#0009}
+.dialog-top{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+.message{padding:.65rem 0;border-top:1px solid var(--line)}
+.message p{margin:.3rem 0}
+@media(min-width:48rem){main{padding-top:2.4rem}.row{padding:.95rem .4rem}}
