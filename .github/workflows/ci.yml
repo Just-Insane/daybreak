@@ -18,9 +18,10 @@ jobs:
       - run: npx wrangler deploy --dry-run --outdir /tmp/daybreak-demo -c deploy/demo.jsonc
       - run: npx wrangler deploy --dry-run --outdir /tmp/daybreak-docs -c deploy/docs.jsonc
   ios:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
+      - run: xcodebuild -version
       - run: brew install xcodegen
       - working-directory: ios
         run: |
