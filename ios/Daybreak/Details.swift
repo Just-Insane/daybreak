@@ -178,74 +178,11 @@ struct DetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text(item.title).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                Text(item.service + " · " + item.accountLabel).font(.subheadline).foregroundStyle(.secondary)
-                Text(workspace.scheduleText(for: item.id) ?? item.summary).foregroundStyle(.secondary)
-                if item.service == "Podcast" {
-                    EpisodeArtwork().frame(maxWidth: 220).frame(maxWidth: .infinity)
-                    Button { playback.play(item) } label: {
-                        Label(playback.episode?.id == item.id && playback.isPlaying ? "Pause" : "Play episode",
-                              systemImage: playback.episode?.id == item.id && playback.isPlaying ? "pause.fill" : "play.fill")
-                    }
-                    .buttonStyle(.borderedProminent)
-                    Button {
-                        playback.enqueue(item)
-                    } label: {
-                        Label(playback.queue.contains(where: { $0.id == item.id }) ? "In queue" : "Add to queue",
-                              systemImage: "list.bullet")
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(playback.queue.contains(where: { $0.id == item.id }))
-                    if let failure = playback.failure { Text(failure).foregroundStyle(.secondary) }
-                }
-                if let detail {
-                    if detail.coverage == "partial" {
-                        Label("Partial capture", systemImage: "clock")
-                            .font(.caption).foregroundStyle(Palette.amber)
-                    }
-                    ForEach(detail.messages) { message in
-                        messageCard(message.author, text: message.bodyText)
-                    }
-                    ForEach(Array(workspace.sentReplies(item.id).enumerated()), id: \.offset) { entry in
-                        messageCard("You · Sample reply", text: entry.element)
-                    }
-                } else if failed {
-                    Text("Details could not load.")
-                } else {
-                    ProgressView()
-                }
-                if item.service == "RSS", let body = detail?.bodyText, body != item.summary {
-                    Divider()
-                    Text("From the publisher").font(.headline)
-                    Text(body).textSelection(.enabled)
-                }
-                if let links = detail?.related, !links.isEmpty {
-                    Divider()
-                    Text("Related coverage").font(.headline)
-                    ForEach(links) { linked in
-                        NavigationLink {
-                            DetailView(item: linked, client: client)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(linked.title)
-                                Text(linked.accountLabel).font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-                if item.service == "Tasks" {
-                    Button(workspace.completed(item.id) ? "Mark incomplete" : "Complete sample task") {
-                        workspace.toggleCompleted(item.id)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    Button("Reschedule") { sheet = .reschedule }
-                        .buttonStyle(.bordered)
-                    Button("Snooze for one hour") {
-                        workspace.snooze(item.id, until: .now.addingTimeInterval(3600))
-                        dismiss()
-                    }
-                    .buttonStyle(.bordered)
-                }
+                header
+                podcastControls
+                messageHistory
+                articleContent
+                taskControls
             }
             .frame(maxWidth: 560, alignment: .leading)
             .frame(maxWidth: .infinity)
@@ -254,52 +191,141 @@ struct DetailView: View {
         .background(Palette.background)
         .navigationTitle("Details")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if item.service == "Mail" {
-                ToolbarItemGroup(placement: .bottomBar) {
-                    action("Reply", icon: "arrowshape.turn.up.left", sheet: .reply)
-                    Spacer()
-                    Button {
-                        workspace.file(item.id, in: "Archive")
-                        dismiss()
-                    } label: { Label("Archive", systemImage: "archivebox") }
-                    Spacer()
-                    action("Move", icon: "folder", sheet: .move)
-                    Spacer()
-                    action("Ask assistant", icon: "sparkles", sheet: .assistant)
-                }
-            } else if item.service == "Chat" {
-                ToolbarItem(placement: .bottomBar) {
-                    action("Ask assistant", icon: "sparkles", sheet: .assistant)
-                }
-            } else if item.service == "RSS" {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { workspace.toggleSaved(item.id) } label: {
-                        Label(workspace.saved(item.id) ? "Remove saved" : "Save",
-                              systemImage: workspace.saved(item.id) ? "bookmark.fill" : "bookmark")
+        .toolbar { detailToolbar }
+        .sheet(item: $sheet) { current in sheetContent(current) }
+        .task {
+            do { detail = try await client.detail(item) }
+            catch { failed = true }
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(item.title).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+            Text(item.service + " · " + item.accountLabel).font(.subheadline).foregroundStyle(.secondary)
+            Text(workspace.scheduleText(for: item.id) ?? item.summary).foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private var podcastControls: some View {
+        if item.service == "Podcast" {
+            EpisodeArtwork().frame(maxWidth: 220).frame(maxWidth: .infinity)
+            Button { playback.play(item) } label: {
+                Label(playback.episode?.id == item.id && playback.isPlaying ? "Pause" : "Play episode",
+                      systemImage: playback.episode?.id == item.id && playback.isPlaying ? "pause.fill" : "play.fill")
+            }
+            .buttonStyle(.borderedProminent)
+            Button {
+                playback.enqueue(item)
+            } label: {
+                Label(playback.queue.contains(where: { $0.id == item.id }) ? "In queue" : "Add to queue",
+                      systemImage: "list.bullet")
+            }
+            .buttonStyle(.bordered)
+            .disabled(playback.queue.contains(where: { $0.id == item.id }))
+            if let failure = playback.failure { Text(failure).foregroundStyle(.secondary) }
+        }
+    }
+
+    @ViewBuilder private var messageHistory: some View {
+        if let detail {
+            if detail.coverage == "partial" {
+                Label("Partial capture", systemImage: "clock")
+                    .font(.caption).foregroundStyle(Palette.amber)
+            }
+            ForEach(detail.messages) { message in
+                messageCard(message.author, text: message.bodyText)
+            }
+            ForEach(Array(workspace.sentReplies(item.id).enumerated()), id: \.offset) { entry in
+                messageCard("You · Sample reply", text: entry.element)
+            }
+        } else if failed {
+            Text("Details could not load.")
+        } else {
+            ProgressView()
+        }
+    }
+
+    @ViewBuilder private var articleContent: some View {
+        if item.service == "RSS", let body = detail?.bodyText, body != item.summary {
+            Divider()
+            Text("From the publisher").font(.headline)
+            Text(body).textSelection(.enabled)
+        }
+        if let links = detail?.related, !links.isEmpty {
+            Divider()
+            Text("Related coverage").font(.headline)
+            ForEach(links) { linked in
+                NavigationLink {
+                    AnyView(DetailView(item: linked, client: client))
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(linked.title)
+                        Text(linked.accountLabel).font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
         }
-        .sheet(item: $sheet) { current in
-            switch current {
-            case .reply:
-                ReplyView(item: item, client: client) { workspace.appendReply($0, to: item.id) }
-            case .move:
-                MoveView { folder in
-                    workspace.file(item.id, in: folder)
-                    sheet = nil
+    }
+
+    @ViewBuilder private var taskControls: some View {
+        if item.service == "Tasks" {
+            Button(workspace.completed(item.id) ? "Mark incomplete" : "Complete sample task") {
+                workspace.toggleCompleted(item.id)
+            }
+            .buttonStyle(.borderedProminent)
+            Button("Reschedule") { sheet = .reschedule }
+                .buttonStyle(.bordered)
+            Button("Snooze for one hour") {
+                workspace.snooze(item.id, until: .now.addingTimeInterval(3600))
+                dismiss()
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+
+    @ToolbarContentBuilder private var detailToolbar: some ToolbarContent {
+        if item.service == "Mail" {
+            ToolbarItemGroup(placement: .bottomBar) {
+                action("Reply", icon: "arrowshape.turn.up.left", sheet: .reply)
+                Spacer()
+                Button {
+                    workspace.file(item.id, in: "Archive")
                     dismiss()
+                } label: { Label("Archive", systemImage: "archivebox") }
+                Spacer()
+                action("Move", icon: "folder", sheet: .move)
+                Spacer()
+                action("Ask assistant", icon: "sparkles", sheet: .assistant)
+            }
+        } else if item.service == "Chat" {
+            ToolbarItem(placement: .bottomBar) {
+                action("Ask assistant", icon: "sparkles", sheet: .assistant)
+            }
+        } else if item.service == "RSS" {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { workspace.toggleSaved(item.id) } label: {
+                    Label(workspace.saved(item.id) ? "Remove saved" : "Save",
+                          systemImage: workspace.saved(item.id) ? "bookmark.fill" : "bookmark")
                 }
-            case .assistant:
-                AssistantView(item: item, client: client)
-            case .reschedule:
-                RescheduleView { date in workspace.reschedule(item.id, to: date) }
             }
         }
-        .task {
-            do { detail = try await client.detail(item) }
-            catch { failed = true }
+    }
+
+    @ViewBuilder private func sheetContent(_ current: DetailSheet) -> some View {
+        switch current {
+        case .reply:
+            ReplyView(item: item, client: client) { workspace.appendReply($0, to: item.id) }
+        case .move:
+            MoveView { folder in
+                workspace.file(item.id, in: folder)
+                sheet = nil
+                dismiss()
+            }
+        case .assistant:
+            AssistantView(item: item, client: client)
+        case .reschedule:
+            RescheduleView { date in workspace.reschedule(item.id, to: date) }
         }
     }
 
