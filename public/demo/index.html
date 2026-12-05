@@ -1,24 +1,41 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#151517">
-<title>Daybreak · Demo</title>
-<link rel="stylesheet" href="/style.css">
-<header class="top"><div><span class="brand">Daybreak</span><span class="mode">Fixture demo</span></div><button id="refresh" type="button">Refresh</button></header>
-<main>
-  <section class="intro"><p class="label">Your daily dashboard</p><h1 id="heading">Inbox</h1><p id="description">See what’s coming up and what needs you.</p></section>
-  <p class="status" id="status" role="status"></p>
-  <section id="content" aria-labelledby="heading"></section>
-</main>
-<nav aria-label="Main views">
-  <button id="inbox" type="button" aria-current="page">Inbox</button>
-  <button id="feed" type="button">Feed <span id="badge" class="badge" hidden></span></button>
-</nav>
-<dialog aria-labelledby="detail-title">
-  <div class="dialog-top"><p class="label" id="source"></p><form method="dialog"><button aria-label="Close details">Close</button></form></div>
-  <h2 id="detail-title"></h2><p id="coverage"></p><section id="messages"></section>
-  <button id="suggest" type="button">Try a sample draft</button><p id="suggestion" role="status"></p>
-</dialog>
-<script type="module" src="/app.js"></script>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#111113">
+  <title>Daybreak · Demo</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body data-view="inbox">
+  <header class="top">
+    <span class="brand">Daybreak</span>
+    <div class="feed-picker" hidden>
+      <label class="sr" for="kind">Filter Feed</label>
+      <select id="kind"><option value="">Feed</option><option value="mail">Mail</option><option value="chat">Chats</option><option value="article">Reading</option></select>
+    </div>
+    <div class="tools">
+      <button id="search-toggle" class="icon-button" type="button" aria-label="Search Feed" aria-controls="search" aria-expanded="false" hidden>⌕</button>
+      <button id="refresh" class="icon-button" type="button" aria-label="Refresh">↻</button>
+    </div>
+  </header>
+  <main>
+    <h1 id="heading">Inbox</h1>
+    <p id="date" class="date"><time datetime="2026-12-05">Saturday, December 5</time></p>
+    <input id="search" type="search" aria-label="Search Feed" placeholder="Search Feed" hidden>
+    <div id="refresh-strip" class="refresh-strip" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <p class="status" id="status" role="status"></p>
+    <section id="content" aria-labelledby="heading"></section>
+  </main>
+  <nav aria-label="Main views">
+    <button id="inbox" type="button" aria-current="page"><span class="tab-icon" data-icon="inbox" aria-hidden="true"></span>Inbox</button>
+    <button id="feed" type="button"><span class="tab-icon" data-icon="feed" aria-hidden="true"></span>Feed <span id="badge" class="badge" hidden></span></button>
+  </nav>
+  <dialog aria-labelledby="detail-title">
+    <div class="dialog-top"><p class="meta" id="source"></p><form method="dialog"><button aria-label="Close details">Close</button></form></div>
+    <h2 id="detail-title"></h2><p id="coverage"></p><section id="messages"></section>
+    <button id="suggest" type="button">Try a sample draft</button><p id="suggestion" role="status"></p>
+  </dialog>
+  <script type="module" src="/app.js"></script>
+</body>
 </html>

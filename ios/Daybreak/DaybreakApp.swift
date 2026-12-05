@@ -5,6 +5,7 @@ struct DaybreakApp: App {
     var body: some Scene {
         WindowGroup {
             Dashboard()
+                .preferredColorScheme(.dark)
         }
     }
 }
@@ -29,10 +30,17 @@ struct DaybreakDetail: Decodable {
     let messages: [DaybreakMessage]
 }
 
+struct WeatherPayload: Decodable {
+    let location: String
+    let summary: String
+    let temperatureC: Double
+}
+
 struct InboxPayload: Decodable {
     let upNext: [DaybreakItem]
     let agenda: [DaybreakItem]
     let needsYou: [DaybreakItem]
+    let weather: WeatherPayload?
 }
 
 struct FeedPayload: Decodable {
@@ -60,12 +68,13 @@ struct DemoClient {
 
     func inbox() async throws -> InboxPayload {
         if baseURL != nil { return try await fetch("v1/inbox") }
-        return InboxPayload(upNext: [Self.task], agenda: [Self.event], needsYou: [Self.mail])
+        return InboxPayload(upNext: [Self.task], agenda: [Self.event], needsYou: [Self.mail],
+                            weather: WeatherPayload(location: "Sample city", summary: "Light snow", temperatureC: -2))
     }
 
     func feed() async throws -> FeedPayload {
         if baseURL != nil { return try await fetch("v1/feed") }
-        return FeedPayload(items: [Self.mail, Self.chat, Self.article], newCount: 2)
+        return FeedPayload(items: [Self.mail, Self.chat, Self.article, Self.market, Self.notes, Self.reading], newCount: 2)
     }
 
     func detail(_ item: DaybreakItem) async throws -> DaybreakDetail {
@@ -91,8 +100,29 @@ struct DemoClient {
     private static let mail = DaybreakItem(id: "proposal", title: "Review the garden proposal", summary: "Comments would be helpful before Tuesday.", service: "Mail", accountLabel: "Personal")
     private static let chat = DaybreakItem(id: "meetup", title: "The meetup moved to 2 pm", summary: "Two updates in the neighbourhood group.", service: "Chat", accountLabel: "Community")
     private static let article = DaybreakItem(id: "library", title: "Library extends weekend hours", summary: "The central branch will stay open later on Sundays.", service: "RSS", accountLabel: "Weekend Journal")
+    private static let market = DaybreakItem(id: "market", title: "Winter market opens Friday", summary: "Local makers return to the riverside market this weekend.", service: "RSS", accountLabel: "Weekend Journal")
+    private static let notes = DaybreakItem(id: "notes", title: "Weekend build notes", summary: "A quick look at what shipped and what comes next.", service: "Chat", accountLabel: "Community")
+    private static let reading = DaybreakItem(id: "reading", title: "A quieter downtown", summary: "How small changes are making daily life easier.", service: "RSS", accountLabel: "Weekend Journal")
     private static let task = DaybreakItem(id: "review", title: "Read the revised proposal", summary: "Due by noon", service: "Tasks", accountLabel: "Projects")
     private static let event = DaybreakItem(id: "check-in", title: "Project check-in", summary: "10:00 AM · 30 minutes", service: "Calendar", accountLabel: "Personal")
+}
+
+private enum Palette {
+    static let background = Color(red: 0.067, green: 0.067, blue: 0.075)
+    static let surface = Color(red: 0.125, green: 0.125, blue: 0.138)
+    static let amber = Color(red: 1, green: 0.74, blue: 0.40)
+}
+
+private extension DaybreakItem {
+    var sourceAppearance: (symbol: String, color: Color) {
+        switch service {
+        case "Mail": return ("envelope", .purple)
+        case "Chat": return ("bubble.left.and.bubble.right", .indigo)
+        case "Calendar": return ("calendar", .blue)
+        case "Tasks": return ("square", Palette.amber)
+        default: return ("newspaper", .blue)
+        }
+    }
 }
 
 struct Dashboard: View {
@@ -100,17 +130,26 @@ struct Dashboard: View {
     @State private var inbox: InboxPayload?
     @State private var feed: FeedPayload?
     @State private var failure: String?
+    @State private var query = ""
+    @State private var service: String?
 
     var body: some View {
         TabView {
             NavigationStack {
-                List {
-                    if let inbox {
-                        Section("Up next") { rows(inbox.upNext) }
-                        Section("Agenda") { rows(inbox.agenda) }
-                        Section("Needs you") { rows(inbox.needsYou) }
-                    } else { status }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Saturday, December 5").font(.subheadline.weight(.semibold))
+                        if let inbox {
+                            if let weather = inbox.weather { WeatherStrip(weather: weather) }
+                            panel("Up next", items: inbox.upNext + inbox.agenda)
+                            WeekStrip()
+                            panel("Needs you", items: inbox.needsYou)
+                        } else { status }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 12)
                 }
+                .background(Palette.background)
                 .navigationTitle("Inbox")
                 .refreshable { await reload() }
             }
@@ -119,22 +158,52 @@ struct Dashboard: View {
             NavigationStack {
                 List {
                     if let feed {
-                        ForEach(Array(feed.items.enumerated()), id: \.element.id) { index, item in
-                            if index == feed.newCount {
-                                Text("Read up to here")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            link(item)
+                        let items = feed.items.enumerated().filter { matches($0.element) }
+                        let fresh = items.filter { $0.offset < feed.newCount }
+                        let earlier = items.filter { $0.offset >= feed.newCount }
+                        ForEach(fresh, id: \.element.id) { entry in
+                            link(entry.element).modifier(FeedRowStyle())
                         }
-                    } else { status }
+                        if !earlier.isEmpty {
+                            ReadMarker(count: fresh.count)
+                                .modifier(FeedRowStyle())
+                                .listRowSeparator(.hidden)
+                        }
+                        ForEach(earlier, id: \.element.id) { entry in
+                            link(entry.element).modifier(FeedRowStyle())
+                        }
+                        if items.isEmpty {
+                            Text("No items match this view.").foregroundStyle(.secondary)
+                                .modifier(FeedRowStyle())
+                        }
+                    } else {
+                        status.modifier(FeedRowStyle())
+                    }
                 }
-                .navigationTitle("Feed")
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .background(Palette.background)
+                .navigationTitle(service ?? "Feed")
+                .navigationBarTitleDisplayMode(.inline)
+                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: "Search Feed")
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            Button("All sources") { service = nil }
+                            ForEach(Array(Set(feed?.items.map(\.service) ?? [])).sorted(), id: \.self) { name in
+                                Button(name) { service = name }
+                            }
+                        } label: {
+                            Label("Filter Feed", systemImage: "line.3.horizontal.decrease")
+                        }
+                    }
+                }
                 .refreshable { await reload() }
             }
             .tabItem { Label("Feed", systemImage: "square.stack") }
             .badge(feed?.newCount ?? 0)
         }
+        .tint(Palette.amber)
         .task { await reload() }
     }
 
@@ -147,22 +216,43 @@ struct Dashboard: View {
         }
     }
 
-    private func rows(_ items: [DaybreakItem]) -> some View {
-        ForEach(items) { link($0) }
+    private func matches(_ item: DaybreakItem) -> Bool {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (service == nil || item.service == service) &&
+            (text.isEmpty || [item.title, item.summary, item.service, item.accountLabel]
+                .contains { $0.localizedCaseInsensitiveContains(text) })
+    }
+
+    private func panel(_ title: String, items: [DaybreakItem]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(.title3.bold()).padding(.bottom, 3)
+            ForEach(items) { item in
+                if item.id != items.first?.id { Divider() }
+                NavigationLink {
+                    DetailView(item: item, client: client)
+                } label: {
+                    HStack {
+                        ItemRow(item: item, showSource: false)
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 15))
     }
 
     private func link(_ item: DaybreakItem) -> some View {
         NavigationLink {
             DetailView(item: item, client: client)
         } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(item.service + " · " + item.accountLabel)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Text(item.title).font(.headline)
-                Text(item.summary).font(.subheadline).foregroundStyle(.secondary)
-            }
-            .padding(.vertical, 4)
+            ItemRow(item: item, showSource: true)
         }
     }
 
@@ -178,6 +268,107 @@ struct Dashboard: View {
     }
 }
 
+private struct FeedRowStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+            .listRowBackground(Palette.background)
+    }
+}
+
+private struct ItemRow: View {
+    let item: DaybreakItem
+    let showSource: Bool
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: item.sourceAppearance.symbol)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(item.sourceAppearance.color)
+                .frame(width: 30, height: 30)
+                .background(item.sourceAppearance.color.opacity(0.18), in: RoundedRectangle(cornerRadius: 8))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                if showSource {
+                    Text(item.service + " · " + item.accountLabel)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Text(item.title).font(.subheadline.weight(.semibold))
+                Text(item.summary).font(.footnote).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct ReadMarker: View {
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Rectangle().fill(.secondary.opacity(0.4)).frame(height: 1)
+            if count > 0 {
+                Text("\(count) new").foregroundStyle(Palette.amber)
+            }
+            Text("Read up to here").foregroundStyle(.secondary)
+            Rectangle().fill(.secondary.opacity(0.4)).frame(height: 1)
+        }
+        .font(.caption)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct WeatherStrip: View {
+    let weather: WeatherPayload
+
+    var body: some View {
+        DisclosureGroup {
+            Text(weather.location + " · Sample conditions")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } label: {
+            Label(weather.temperatureC.formatted(.number.precision(.fractionLength(0))) + "° · " + weather.summary,
+                  systemImage: "snowflake")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.blue.opacity(0.85))
+        }
+        .tint(.blue)
+        .padding(12)
+        .background(Color.blue.opacity(0.13), in: RoundedRectangle(cornerRadius: 13))
+    }
+}
+
+private struct WeekStrip: View {
+    private let labels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    private let dates = [29, 30, 1, 2, 3, 4, 5]
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(dates.indices, id: \.self) { index in
+                VStack(spacing: 4) {
+                    Text(labels[index]).font(.caption2).foregroundStyle(.secondary)
+                    Text(dates[index].formatted()).font(.subheadline.weight(.semibold))
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 7)
+                .background(index == 6 ? Palette.amber.opacity(0.24) : .clear,
+                            in: RoundedRectangle(cornerRadius: 8))
+                .accessibilityAddTraits(index == 6 ? .isSelected : [])
+            }
+        }
+        .padding(6)
+        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 15))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Week of November 29")
+    }
+}
+
 struct DetailView: View {
     let item: DaybreakItem
     let client: DemoClient
@@ -185,25 +376,39 @@ struct DetailView: View {
     @State private var failed = false
 
     var body: some View {
-        List {
-            Section(item.service + " · " + item.accountLabel) { Text(item.summary) }
-            if let detail {
-                if detail.coverage == "partial" {
-                    Text("Partial capture").foregroundStyle(.secondary)
-                }
-                ForEach(detail.messages) { message in
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(message.author).font(.headline)
-                        Text(message.bodyText)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(item.title).font(.largeTitle.bold())
+                Text(item.service + " · " + item.accountLabel)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Text(item.summary).foregroundStyle(.secondary)
+                if let detail {
+                    if detail.coverage == "partial" {
+                        Label("Partial capture", systemImage: "clock")
+                            .font(.caption)
+                            .foregroundStyle(Palette.amber)
                     }
+                    ForEach(detail.messages) { message in
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(message.author).font(.headline)
+                            Text(message.bodyText)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 13))
+                    }
+                } else if failed {
+                    Text("Details could not load.")
+                } else {
+                    ProgressView()
                 }
-            } else if failed {
-                Text("Details could not load.")
-            } else {
-                ProgressView()
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
         }
-        .navigationTitle(item.title)
+        .background(Palette.background)
+        .navigationTitle("Details")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             do { detail = try await client.detail(item) }

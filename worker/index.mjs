@@ -43,6 +43,10 @@ export function createAPI(connector, actor) {
         up_next: items.filter(item => item.kind === "task"),
         agenda: items.filter(item => item.kind === "event"),
         needs_you: items.filter(item => item.kind === "mail"),
+        weather: {
+          location: "Sample city", summary: "Light snow", temperature_c: -2,
+          observed_at: "2026-12-05T14:00:00Z", stale: false
+        },
         sources: await connector.listSources()
       });
     }

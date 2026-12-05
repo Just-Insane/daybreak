@@ -36,6 +36,9 @@ const items = [
   item("proposal", "mail", "mail", "Review the garden proposal", "Comments would be helpful before Tuesday.", "2026-12-05T14:42:00Z"),
   item("meetup", "chat", "chat", "The meetup moved to 2 pm", "Two updates in the neighbourhood group.", "2026-12-05T14:25:00Z"),
   item("library", "rss", "article", "Library extends weekend hours", "The central branch will stay open later on Sundays.", "2026-12-05T13:30:00Z"),
+  item("market", "rss", "article", "Winter market opens Friday", "Local makers return to the riverside market this weekend.", "2026-12-05T12:40:00Z"),
+  item("notes", "chat", "chat", "Weekend build notes", "A quick look at what shipped and what comes next.", "2026-12-05T11:30:00Z"),
+  item("reading", "rss", "article", "A quieter downtown", "How small changes are making daily life easier.", "2026-12-05T10:20:00Z"),
   item("check-in", "calendar", "event", "Project check-in", "10:00 AM · 30 minutes", "2026-12-05T15:00:00Z"),
   item("review", "tasks", "task", "Read the revised proposal", "Due by noon", "2026-12-05T17:00:00Z")
 ];

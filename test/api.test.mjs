@@ -10,7 +10,7 @@ test("the public fixture exposes an inbox, ordered feed and partial chat", async
   const inbox = await (await request("/v1/inbox")).json();
   assert.equal(inbox.up_next.length, 1);
   const feed = await (await request("/v1/feed")).json();
-  assert.deepEqual(feed.items.map(item => item.id), ["proposal", "meetup", "library"]);
+  assert.deepEqual(feed.items.map(item => item.id), ["proposal", "meetup", "library", "market", "notes", "reading"]);
   const chat = await (await request("/v1/items/meetup")).json();
   assert.equal(chat.coverage, "partial");
   assert.equal(chat.messages.length, 2);
