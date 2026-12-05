@@ -201,19 +201,31 @@ struct Dashboard: View {
     }
 
     @ViewBuilder private var playerTabs: some View {
+        #if compiler(>=6.2.1)
         if #available(iOS 26.1, *) {
             tabs.tabViewBottomAccessory(isEnabled: playback.episode != nil) {
                 MiniPlayer(playback: playback) { showPlayer = true }
             }
-        } else if #available(iOS 26, *) {
+        } else {
+            legacyPlayerTabs
+        }
+        #elseif compiler(>=6.2)
+        if #available(iOS 26, *) {
             tabs.tabViewBottomAccessory {
                 if playback.episode != nil { MiniPlayer(playback: playback) { showPlayer = true } }
             }
         } else {
-            tabs.safeAreaInset(edge: .bottom, spacing: 0) {
-                if playback.episode != nil {
-                    MiniPlayer(playback: playback) { showPlayer = true }.background(.regularMaterial)
-                }
+            legacyPlayerTabs
+        }
+        #else
+        legacyPlayerTabs
+        #endif
+    }
+
+    private var legacyPlayerTabs: some View {
+        tabs.safeAreaInset(edge: .bottom, spacing: 0) {
+            if playback.episode != nil {
+                MiniPlayer(playback: playback) { showPlayer = true }.background(.regularMaterial)
             }
         }
     }
