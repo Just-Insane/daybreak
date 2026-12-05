@@ -498,7 +498,7 @@
           },
           "media_url": {
             "type": "string",
-            "format": "uri"
+            "format": "uri-reference"
           },
           "body_text": {
             "type": "string"
@@ -507,6 +507,12 @@
             "type": "string",
             "format": "uri",
             "description": "Open the item in the originating app when available."
+          },
+          "related": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            }
           }
         },
         "required": [

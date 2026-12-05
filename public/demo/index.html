@@ -12,10 +12,11 @@
     <span class="brand">Daybreak</span>
     <div class="feed-picker" hidden>
       <label class="sr" for="kind">Filter Feed</label>
-      <select id="kind"><option value="">Feed</option><option value="mail">Mail</option><option value="chat">Chats</option><option value="article">Reading</option></select>
+      <select id="kind"><option value="">Feed</option><option value="mail">Mail</option><option value="chat">Chats</option><option value="article">Reading</option><option value="episode">Podcasts</option><option value="saved">Saved</option></select>
     </div>
     <div class="tools">
       <button id="search-toggle" class="icon-button" type="button" aria-label="Search Feed" aria-controls="search" aria-expanded="false" hidden>⌕</button>
+      <button id="demo-settings" class="icon-button" type="button" aria-label="Demo settings">⋯</button>
       <button id="refresh" class="icon-button" type="button" aria-label="Refresh">↻</button>
     </div>
   </header>
@@ -27,14 +28,62 @@
     <p class="status" id="status" role="status"></p>
     <section id="content" aria-labelledby="heading"></section>
   </main>
+  <aside id="mini-player" class="mini-player" aria-label="Mini player" hidden>
+    <button id="expand-player" class="mini-expand" type="button"><span class="artwork" aria-hidden="true"></span><span><strong>A quieter downtown</strong><span class="meta">City Signals</span></span></button>
+    <button id="mini-toggle" class="icon-button" type="button" aria-label="Play episode">▶</button>
+  </aside>
+  <audio id="episode-audio" preload="none"></audio>
   <nav aria-label="Main views">
     <button id="inbox" type="button" aria-current="page"><span class="tab-icon" data-icon="inbox" aria-hidden="true"></span>Inbox</button>
     <button id="feed" type="button"><span class="tab-icon" data-icon="feed" aria-hidden="true"></span>Feed <span id="badge" class="badge" hidden></span></button>
   </nav>
-  <dialog aria-labelledby="detail-title">
+  <dialog id="detail" aria-labelledby="detail-title">
     <div class="dialog-top"><p class="meta" id="source"></p><form method="dialog"><button aria-label="Close details">Close</button></form></div>
     <h2 id="detail-title"></h2><p id="coverage"></p><section id="messages"></section>
-    <button id="suggest" type="button">Try a sample draft</button><p id="suggestion" role="status"></p>
+    <div id="detail-actions" class="actions">
+      <button id="reply" type="button" hidden>Reply</button>
+      <button id="archive" type="button" hidden>Archive</button>
+      <button id="move" type="button" hidden>Move</button>
+      <button id="suggest" type="button">Ask assistant</button>
+      <button id="save" type="button" hidden>Save</button>
+      <button id="complete" type="button" hidden>Complete sample task</button>
+      <button id="reschedule" type="button" hidden>Reschedule</button>
+      <button id="snooze" type="button" hidden>Snooze</button>
+      <button id="play-detail" type="button" hidden>Play episode</button>
+      <button id="queue-detail" type="button" hidden>Add to queue</button>
+    </div>
+    <div id="detail-work" hidden></div>
+    <p id="suggestion" role="status"></p>
+  </dialog>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <div class="dialog-top"><h2 id="settings-title">Demo settings</h2><form method="dialog"><button>Done</button></form></div>
+    <p>This public demo uses sample content. Changes stay in this browser.</p>
+    <h3>Sources</h3><div id="sources"></div>
+    <button id="reset-workspace" type="button">Reset sample workspace</button>
+  </dialog>
+  <dialog id="calendar" aria-labelledby="calendar-title">
+    <div class="dialog-top"><h2 id="calendar-title">December 2026</h2><form method="dialog"><button>Done</button></form></div>
+    <div id="calendar-grid" class="month" aria-label="December 2026"></div>
+    <h3 id="agenda-date">Saturday, December 5</h3>
+    <div id="agenda-items"></div>
+  </dialog>
+  <dialog id="briefing" aria-labelledby="briefing-title">
+    <div class="dialog-top"><h2 id="briefing-title">Daily briefing</h2><form method="dialog"><button>Done</button></form></div>
+    <p class="meta">Saturday, December 5 · Sample stories</p>
+    <div id="briefing-items"></div>
+  </dialog>
+  <dialog id="player" aria-labelledby="player-title">
+    <div class="dialog-top"><p class="meta">Now Playing</p><form method="dialog"><button>Done</button></form></div>
+    <div class="artwork album-art" aria-hidden="true"></div>
+    <h2 id="player-title">A quieter downtown</h2><p class="meta">City Signals · Sample audio</p>
+    <label class="sr" for="seek">Playback position</label><input id="seek" type="range" min="0" max="78" value="0" step="0.1">
+    <div class="times"><time id="elapsed">0:00</time><time id="duration">1:18</time></div>
+    <div class="transport"><button id="rewind" type="button" aria-label="Back 15 seconds">↶ 15</button><button id="player-toggle" type="button" aria-label="Play episode">▶</button><button id="forward" type="button" aria-label="Forward 30 seconds">30 ↷</button></div>
+    <div class="player-options">
+      <label>Speed <select id="rate"><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+      <label>Sleep timer <select id="sleep-timer"><option value="0">Off</option><option value="15">15 min</option><option value="30">30 min</option></select></label>
+    </div>
+    <details class="queue-panel"><summary>Queue</summary><div id="queue-items"><p class="meta">Queue is empty.</p></div></details>
   </dialog>
   <script type="module" src="/app.js"></script>
 </body>

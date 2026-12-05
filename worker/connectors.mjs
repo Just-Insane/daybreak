@@ -19,6 +19,7 @@ const sources = [
   { id: "mail", service: "Mail", account_label: "Personal", status: "current", capabilities: ["read"] },
   { id: "chat", service: "Chat", account_label: "Community", status: "partial", capabilities: ["read"] },
   { id: "rss", service: "RSS", account_label: "Weekend Journal", status: "current", capabilities: ["read"] },
+  { id: "podcast", service: "Podcast", account_label: "City Signals", status: "current", capabilities: ["read"] },
   { id: "calendar", service: "Calendar", account_label: "Personal", status: "current", capabilities: ["read"] },
   { id: "tasks", service: "Tasks", account_label: "Projects", status: "current", capabilities: ["read"] }
 ];
@@ -38,10 +39,15 @@ const items = [
   item("library", "rss", "article", "Library extends weekend hours", "The central branch will stay open later on Sundays.", "2026-12-05T13:30:00Z"),
   item("market", "rss", "article", "Winter market opens Friday", "Local makers return to the riverside market this weekend.", "2026-12-05T12:40:00Z"),
   item("notes", "chat", "chat", "Weekend build notes", "A quick look at what shipped and what comes next.", "2026-12-05T11:30:00Z"),
-  item("reading", "rss", "article", "A quieter downtown", "How small changes are making daily life easier.", "2026-12-05T10:20:00Z"),
+  item("reading", "podcast", "episode", "A quieter downtown", "A fictional episode with an original sample audio track.", "2026-12-05T10:20:00Z"),
   item("check-in", "calendar", "event", "Project check-in", "10:00 AM · 30 minutes", "2026-12-05T15:00:00Z"),
   item("review", "tasks", "task", "Read the revised proposal", "Due by noon", "2026-12-05T17:00:00Z")
 ];
+
+const articles = {
+  library: "The library is continuing its weekend pilot at the central branch. The extended Sunday hours are part of a fictional community bulletin included with this demo.",
+  market: "Visitors to the fictional riverside market can browse the maker stalls from Friday through Sunday."
+};
 
 const messages = {
   proposal: [
@@ -63,7 +69,8 @@ export const fixtureConnector = {
     if (!record) return undefined;
     return {
       item: record, coverage: record.kind === "chat" ? "partial" : "complete",
-      actions: [], messages: messages[id] ?? [], body_text: record.summary
+      actions: [], ...(record.kind === "episode" ? { media_url: "/media/daybreak-sample.mp3" } : {}), messages: messages[id] ?? [], body_text: articles[id] ?? record.summary,
+      ...(id === "library" ? { related: items.filter(candidate => candidate.id === "market") } : {})
     };
   }
 };

@@ -7,6 +7,11 @@ targets:
     type: application
     platform: iOS
     sources: [Daybreak]
+    info:
+      path: GeneratedInfo.plist
+      properties:
+        UILaunchScreen: {}
+        UIBackgroundModes: [audio]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.daybreakapp.demo

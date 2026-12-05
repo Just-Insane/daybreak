@@ -95,3 +95,51 @@ dialog button { padding: .45rem .65rem; border: 1px solid #49413a; border-radius
 .weather[open] summary::after { transform: rotate(90deg); }
 .weather summary svg { width: 1.3rem; height: 1.3rem; }
 .weather p { margin: 0; padding: 0 .75rem .65rem; }
+
+.week { width: 100%; color: inherit; }
+.week:hover { border-color: var(--amber); }
+.actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .7rem; }
+#detail-work { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .8rem; }
+#detail-work textarea { flex: 1 0 100%; resize: vertical; }
+#detail-work textarea, #detail-work select, .player-options select {
+  font: inherit; color: inherit; border: 1px solid #47434a; border-radius: .6rem;
+  padding: .55rem; background: #252529;
+}
+.catch-up { display: block; margin: .75rem auto 0; border: 0; background: transparent; color: var(--amber); padding: .65rem; }
+.month { display: grid; grid-template-columns: repeat(7, 1fr); gap: .15rem; text-align: center; margin: .9rem 0; }
+.month button { background: transparent; border: 0; color: var(--ink); padding: .5rem .15rem; min-height: 2.5rem; }
+.month button[aria-pressed=true] { background: var(--amber); color: #241706; font-weight: 700; }
+.mini-player {
+  position: fixed; z-index: 2;
+  bottom: calc(max(.6rem,env(safe-area-inset-bottom)) + 3.85rem);
+  left: 50%; transform: translateX(-50%); width: min(calc(100% - 1.5rem), 40rem);
+  display: flex; align-items: center; background: #242327; border: 1px solid #3b393f;
+  border-radius: .9rem; padding: .15rem .4rem;
+}
+.mini-expand { flex: 1; display: flex; gap: .6rem; align-items: center; border: 0; background: transparent; padding: .35rem; text-align: left; }
+.mini-expand strong, .mini-expand .meta { display: block; }
+.artwork {
+  display: block; width: 2.25rem; aspect-ratio: 1; flex: none; border-radius: .4rem;
+  background: #243857 url("/media/daybreak-cover.jpg") center / cover;
+}
+.album-art { width: min(100%, 20rem); margin: 1.1rem auto; border-radius: 1rem; }
+.has-player main { padding-bottom: 9.5rem; }
+#seek { width: 100%; accent-color: var(--amber); }
+.times, .player-options { display: flex; justify-content: space-between; gap: .5rem; }
+.times { font-variant-numeric: tabular-nums; color: var(--muted); font-size: .8rem; }
+.transport { display: flex; align-items: center; justify-content: center; gap: .8rem; margin: .9rem 0; }
+.transport button { min-width: 3rem; min-height: 3rem; border-radius: 50%; }
+#player-toggle { min-width: 3.6rem; min-height: 3.6rem; background: var(--amber); color: #211307; }
+.player-options { flex-wrap: wrap; font-size: .85rem; }
+.episode-row { position: relative; }
+.episode-row .row { padding-right: 3rem; }
+.episode-play { position: absolute; right: 0; top: 50%; transform: translateY(-50%); color: var(--amber); font-size: 1rem; }
+.source-icon[data-kind=episode] { --tint: #ffc77f; --tint-bg: #3a2a1a; }
+.forecast { display: flex; gap: 1.1rem; padding: 0 .75rem .55rem; }
+.forecast-hour { display: flex; flex-direction: column; gap: .2rem; }
+.source-status { display: flex; justify-content: space-between; gap: 1rem; padding: .45rem 0; margin: 0; border-bottom: 1px solid var(--line); }
+#sources { margin-bottom: 1rem; }
+#detail-work input { border: 1px solid #47434a; border-radius: .6rem; padding: .55rem; font: inherit; color: inherit; background: #252529; }
+.queue-panel { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--line); }
+.queue-panel summary { cursor: pointer; }
+.queue-panel button { margin-right: .35rem; }

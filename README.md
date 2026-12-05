@@ -12,7 +12,7 @@ npm test
 npm run dev
 ```
 
-Run `npm run dev:docs` to preview documentation. The demo can browse Inbox and Feed, open email and chat history, refresh, and generate a sample suggestion without sending anything.
+Run `npm run dev:docs` to preview documentation. Both clients browse Inbox, calendar, weather and a mixed Feed. Open a sample thread, edit a suggested reply, archive or move sample mail, or save an article. Demo edits stay in browser or device storage and can be reset from Inbox settings. The bundled example episode uses an original synthesized audio track, with an expandable player, seek and speed controls. The iOS player also has a local queue and system playback controls.
 
 ## Run on iOS
 

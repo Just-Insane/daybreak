@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 @main
@@ -28,6 +29,8 @@ struct DaybreakDetail: Decodable {
     let item: DaybreakItem
     let coverage: String
     let messages: [DaybreakMessage]
+    let bodyText: String?
+    let related: [DaybreakItem]?
 }
 
 struct WeatherPayload: Decodable {
@@ -41,6 +44,14 @@ struct InboxPayload: Decodable {
     let agenda: [DaybreakItem]
     let needsYou: [DaybreakItem]
     let weather: WeatherPayload?
+    let sources: [DaybreakSource]?
+}
+
+struct DaybreakSource: Identifiable, Decodable {
+    let id: String
+    let service: String
+    let accountLabel: String
+    let status: String
 }
 
 struct FeedPayload: Decodable {
@@ -66,10 +77,31 @@ struct DemoClient {
         return try decoder.decode(T.self, from: data)
     }
 
+    func draft(for item: DaybreakItem, goal: String) async throws -> String {
+        guard let baseURL else {
+            if goal == "summarize" { return item.summary }
+            if goal == "suggest_folder" { return "Projects" }
+            return "Thanks for the update. I’ll take a look and follow up soon."
+        }
+        struct Suggestion: Decodable { let text: String }
+        var request = URLRequest(url: baseURL.appendingPathComponent("v1/demo/suggestions"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(["item_id": item.id, "goal": goal])
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return try JSONDecoder().decode(Suggestion.self, from: data).text
+    }
+
     func inbox() async throws -> InboxPayload {
         if baseURL != nil { return try await fetch("v1/inbox") }
         return InboxPayload(upNext: [Self.task], agenda: [Self.event], needsYou: [Self.mail],
-                            weather: WeatherPayload(location: "Sample city", summary: "Light snow", temperatureC: -2))
+                            weather: WeatherPayload(location: "Sample city", summary: "Light snow", temperatureC: -2),
+                            sources: [
+                                DaybreakSource(id: "mail", service: "Mail", accountLabel: "Personal", status: "current"),
+                                DaybreakSource(id: "chat", service: "Chat", accountLabel: "Community", status: "partial"),
+                                DaybreakSource(id: "rss", service: "RSS", accountLabel: "Weekend Journal", status: "current")
+                            ])
     }
 
     func feed() async throws -> FeedPayload {
@@ -94,7 +126,11 @@ struct DemoClient {
         default:
             messages = []
         }
-        return DaybreakDetail(item: item, coverage: item.id == "meetup" ? "partial" : "complete", messages: messages)
+        return DaybreakDetail(
+            item: item, coverage: item.id == "meetup" ? "partial" : "complete", messages: messages,
+            bodyText: item.id == "library" ? "The library is continuing its weekend pilot at the central branch. The extended Sunday hours are part of a fictional community bulletin included with this demo." : nil,
+            related: item.id == "library" ? [Self.market] : nil
+        )
     }
 
     private static let mail = DaybreakItem(id: "proposal", title: "Review the garden proposal", summary: "Comments would be helpful before Tuesday.", service: "Mail", accountLabel: "Personal")
@@ -102,12 +138,12 @@ struct DemoClient {
     private static let article = DaybreakItem(id: "library", title: "Library extends weekend hours", summary: "The central branch will stay open later on Sundays.", service: "RSS", accountLabel: "Weekend Journal")
     private static let market = DaybreakItem(id: "market", title: "Winter market opens Friday", summary: "Local makers return to the riverside market this weekend.", service: "RSS", accountLabel: "Weekend Journal")
     private static let notes = DaybreakItem(id: "notes", title: "Weekend build notes", summary: "A quick look at what shipped and what comes next.", service: "Chat", accountLabel: "Community")
-    private static let reading = DaybreakItem(id: "reading", title: "A quieter downtown", summary: "How small changes are making daily life easier.", service: "RSS", accountLabel: "Weekend Journal")
+    private static let reading = DaybreakItem(id: "reading", title: "A quieter downtown", summary: "How small changes are making daily life easier.", service: "Podcast", accountLabel: "City Signals")
     private static let task = DaybreakItem(id: "review", title: "Read the revised proposal", summary: "Due by noon", service: "Tasks", accountLabel: "Projects")
     private static let event = DaybreakItem(id: "check-in", title: "Project check-in", summary: "10:00 AM · 30 minutes", service: "Calendar", accountLabel: "Personal")
 }
 
-private enum Palette {
+enum Palette {
     static let background = Color(red: 0.067, green: 0.067, blue: 0.075)
     static let surface = Color(red: 0.125, green: 0.125, blue: 0.138)
     static let amber = Color(red: 1, green: 0.74, blue: 0.40)
@@ -118,6 +154,7 @@ private extension DaybreakItem {
         switch service {
         case "Mail": return ("envelope", .purple)
         case "Chat": return ("bubble.left.and.bubble.right", .indigo)
+        case "Podcast": return ("waveform", Palette.amber)
         case "Calendar": return ("calendar", .blue)
         case "Tasks": return ("square", Palette.amber)
         default: return ("newspaper", .blue)
@@ -132,8 +169,56 @@ struct Dashboard: View {
     @State private var failure: String?
     @State private var query = ""
     @State private var service: String?
+    @State private var playback = Playback()
+    @State private var workspace = DemoWorkspace()
+    @State private var showPlayer = false
+    @State private var showAgenda = false
+    @State private var showSaved = false
+    @State private var showBriefing = false
+    @State private var showSources = false
+
+    private var visibleFeed: [DaybreakItem] {
+        (feed?.items ?? []).filter { !workspace.filed($0.id) }
+    }
+
+    private var unread: [DaybreakItem] {
+        workspace.caughtUp ? [] : Array((feed?.items ?? []).prefix(feed?.newCount ?? 0))
+            .filter { !workspace.filed($0.id) }
+    }
 
     var body: some View {
+        playerTabs
+            .environment(workspace)
+            .environment(playback)
+            .sheet(isPresented: $showPlayer) { NowPlaying(playback: playback) }
+            .sheet(isPresented: $showAgenda) { AgendaView(items: inbox?.agenda ?? [], client: client) }
+            .sheet(isPresented: $showSaved) { SavedView(title: "Saved", items: visibleFeed.filter { workspace.saved($0.id) }, client: client) }
+            .sheet(isPresented: $showBriefing) { SavedView(title: "Daily briefing", items: visibleFeed.filter { $0.service == "RSS" }, client: client) }
+            .sheet(isPresented: $showSources) { SourcesView(sources: inbox?.sources ?? []) }
+            .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { playback.handleInterruption($0) }
+            .tint(Palette.amber)
+            .task { await reload() }
+    }
+
+    @ViewBuilder private var playerTabs: some View {
+        if #available(iOS 26.1, *) {
+            tabs.tabViewBottomAccessory(isEnabled: playback.episode != nil) {
+                MiniPlayer(playback: playback) { showPlayer = true }
+            }
+        } else if #available(iOS 26, *) {
+            tabs.tabViewBottomAccessory {
+                if playback.episode != nil { MiniPlayer(playback: playback) { showPlayer = true } }
+            }
+        } else {
+            tabs.safeAreaInset(edge: .bottom, spacing: 0) {
+                if playback.episode != nil {
+                    MiniPlayer(playback: playback) { showPlayer = true }.background(.regularMaterial)
+                }
+            }
+        }
+    }
+
+    private var tabs: some View {
         TabView {
             NavigationStack {
                 ScrollView {
@@ -141,9 +226,11 @@ struct Dashboard: View {
                         Text("Saturday, December 5").font(.subheadline.weight(.semibold))
                         if let inbox {
                             if let weather = inbox.weather { WeatherStrip(weather: weather) }
-                            panel("Up next", items: inbox.upNext + inbox.agenda)
-                            WeekStrip()
-                            panel("Needs you", items: inbox.needsYou)
+                            panel("Up next", items: inbox.upNext.filter { workspace.taskIsVisible($0.id) } + inbox.agenda)
+                            Button { showAgenda = true } label: { WeekStrip() }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Open calendar")
+                            panel("Needs you", items: inbox.needsYou.filter { !workspace.filed($0.id) })
                         } else { status }
                     }
                     .padding(.horizontal, 16)
@@ -151,29 +238,42 @@ struct Dashboard: View {
                 }
                 .background(Palette.background)
                 .navigationTitle("Inbox")
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            Button("Sources") { showSources = true }
+                            Button("Reset sample workspace", role: .destructive) { workspace.reset() }
+                        } label: { Label("Demo settings", systemImage: "ellipsis.circle") }
+                    }
+                }
                 .refreshable { await reload() }
             }
             .tabItem { Label("Inbox", systemImage: "tray") }
 
             NavigationStack {
                 List {
-                    if let feed {
-                        let items = feed.items.enumerated().filter { matches($0.element) }
-                        let fresh = items.filter { $0.offset < feed.newCount }
-                        let earlier = items.filter { $0.offset >= feed.newCount }
-                        ForEach(fresh, id: \.element.id) { entry in
-                            link(entry.element).modifier(FeedRowStyle())
+                    if feed != nil {
+                        let items = visibleFeed.filter(matches)
+                        let unreadIDs = Set(unread.map(\.id))
+                        let fresh = items.filter { unreadIDs.contains($0.id) }
+                        let earlier = items.filter { !unreadIDs.contains($0.id) }
+                        ForEach(fresh) { item in
+                            feedLink(item)
                         }
-                        if !earlier.isEmpty {
+                        if !earlier.isEmpty && !workspace.caughtUp {
                             ReadMarker(count: fresh.count)
                                 .modifier(FeedRowStyle())
                                 .listRowSeparator(.hidden)
                         }
-                        ForEach(earlier, id: \.element.id) { entry in
-                            link(entry.element).modifier(FeedRowStyle())
+                        ForEach(earlier) { item in
+                            feedLink(item)
                         }
                         if items.isEmpty {
                             Text("No items match this view.").foregroundStyle(.secondary)
+                                .modifier(FeedRowStyle())
+                        } else if !unread.isEmpty {
+                            Button("Mark caught up") { workspace.markCaughtUp() }
+                                .frame(maxWidth: .infinity)
                                 .modifier(FeedRowStyle())
                         }
                     } else {
@@ -190,6 +290,15 @@ struct Dashboard: View {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
                             Button("All sources") { service = nil }
+                            Button("Saved items") { showSaved = true }
+                            Button("Daily briefing") { showBriefing = true }
+                            Button("Sources") { showSources = true }
+                            Button("Mark caught up") { workspace.markCaughtUp() }
+                                .disabled(unread.isEmpty)
+                            if workspace.caughtUp {
+                                Button("Reset sample read marker") { workspace.resetMarker() }
+                            }
+                            Divider()
                             ForEach(Array(Set(feed?.items.map(\.service) ?? [])).sorted(), id: \.self) { name in
                                 Button(name) { service = name }
                             }
@@ -201,10 +310,8 @@ struct Dashboard: View {
                 .refreshable { await reload() }
             }
             .tabItem { Label("Feed", systemImage: "square.stack") }
-            .badge(feed?.newCount ?? 0)
+            .badge(unread.count)
         }
-        .tint(Palette.amber)
-        .task { await reload() }
     }
 
     @ViewBuilder private var status: some View {
@@ -232,7 +339,7 @@ struct Dashboard: View {
                     DetailView(item: item, client: client)
                 } label: {
                     HStack {
-                        ItemRow(item: item, showSource: false)
+                        ItemRow(item: item, showSource: false, summary: workspace.scheduleText(for: item.id))
                         Spacer()
                         Image(systemName: "chevron.right")
                             .font(.caption.weight(.semibold))
@@ -248,11 +355,36 @@ struct Dashboard: View {
         .background(Palette.surface, in: RoundedRectangle(cornerRadius: 15))
     }
 
-    private func link(_ item: DaybreakItem) -> some View {
-        NavigationLink {
-            DetailView(item: item, client: client)
-        } label: {
-            ItemRow(item: item, showSource: true)
+    private func feedLink(_ item: DaybreakItem) -> some View {
+        HStack(spacing: 0) {
+            NavigationLink {
+                DetailView(item: item, client: client)
+            } label: {
+                ItemRow(item: item, showSource: true)
+            }
+            if item.service == "Podcast" {
+                Button {
+                    playback.play(item)
+                } label: {
+                    Image(systemName: playback.episode?.id == item.id && playback.isPlaying ? "pause.circle" : "play.circle")
+                        .font(.title2)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(playback.episode?.id == item.id && playback.isPlaying ? "Pause" : "Play episode")
+            }
+        }
+        .modifier(FeedRowStyle())
+        .swipeActions(allowsFullSwipe: false) {
+            if item.service == "Mail" {
+                Button { workspace.file(item.id, in: "Archive") } label: { Label("Archive sample", systemImage: "archivebox") }
+                    .tint(.orange)
+            } else if item.service == "RSS" {
+                Button { workspace.toggleSaved(item.id) } label: {
+                    Label(workspace.saved(item.id) ? "Remove saved" : "Save", systemImage: "bookmark")
+                }
+                .tint(.blue)
+            }
         }
     }
 
@@ -279,6 +411,7 @@ private struct FeedRowStyle: ViewModifier {
 private struct ItemRow: View {
     let item: DaybreakItem
     let showSource: Bool
+    var summary: String? = nil
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -295,7 +428,7 @@ private struct ItemRow: View {
                         .foregroundStyle(.secondary)
                 }
                 Text(item.title).font(.subheadline.weight(.semibold))
-                Text(item.summary).font(.footnote).foregroundStyle(.secondary)
+                Text(summary ?? item.summary).font(.footnote).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -328,10 +461,23 @@ private struct WeatherStrip: View {
 
     var body: some View {
         DisclosureGroup {
-            Text(weather.location + " · Sample conditions")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 12) {
+                Text(weather.location + " · Sample conditions").foregroundStyle(.secondary)
+                HStack {
+                    forecast("10 AM", "snowflake", "−2°")
+                    Spacer()
+                    forecast("Noon", "cloud", "0°")
+                    Spacer()
+                    forecast("2 PM", "cloud.sun", "1°")
+                }
+                Divider()
+                Text("NEXT THREE DAYS").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                LabeledContent("Sunday", value: "−4° / 2°")
+                LabeledContent("Monday", value: "−2° / 3°")
+                LabeledContent("Tuesday", value: "−5° / 1°")
+            }
+            .font(.subheadline)
+            .padding(.top, 10)
         } label: {
             Label(weather.temperatureC.formatted(.number.precision(.fractionLength(0))) + "° · " + weather.summary,
                   systemImage: "snowflake")
@@ -341,6 +487,15 @@ private struct WeatherStrip: View {
         .tint(.blue)
         .padding(12)
         .background(Color.blue.opacity(0.13), in: RoundedRectangle(cornerRadius: 13))
+    }
+
+    private func forecast(_ time: String, _ symbol: String, _ temperature: String) -> some View {
+        VStack(spacing: 5) {
+            Text(time).font(.caption).foregroundStyle(.secondary)
+            Image(systemName: symbol).accessibilityHidden(true)
+            Text(temperature).font(.subheadline.weight(.semibold))
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -366,53 +521,5 @@ private struct WeekStrip: View {
         .background(Palette.surface, in: RoundedRectangle(cornerRadius: 15))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Week of November 29")
-    }
-}
-
-struct DetailView: View {
-    let item: DaybreakItem
-    let client: DemoClient
-    @State private var detail: DaybreakDetail?
-    @State private var failed = false
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(item.title).font(.largeTitle.bold())
-                Text(item.service + " · " + item.accountLabel)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                Text(item.summary).foregroundStyle(.secondary)
-                if let detail {
-                    if detail.coverage == "partial" {
-                        Label("Partial capture", systemImage: "clock")
-                            .font(.caption)
-                            .foregroundStyle(Palette.amber)
-                    }
-                    ForEach(detail.messages) { message in
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(message.author).font(.headline)
-                            Text(message.bodyText)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
-                        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 13))
-                    }
-                } else if failed {
-                    Text("Details could not load.")
-                } else {
-                    ProgressView()
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
-        }
-        .background(Palette.background)
-        .navigationTitle("Details")
-        .navigationBarTitleDisplayMode(.inline)
-        .task {
-            do { detail = try await client.detail(item) }
-            catch { failed = true }
-        }
     }
 }
