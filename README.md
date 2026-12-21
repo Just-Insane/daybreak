@@ -26,6 +26,8 @@ Install Xcode and XcodeGen, then run `xcodegen generate` from `ios/` and open `D
 
 The first private integration can implement the connector interface behind an authenticated service. Keep provider credentials, real account records, and site-specific adapters outside the public demo. Connectors and actors should declare their capabilities. Return only the actions the account supports and keep external writes distinct from suggestion generation.
 
+Before connecting a real mailbox, decide who can approve a suggested reply and what happens if nobody does. The [Augmentary Systems approval review](https://augmentary.systems/approvals) covers that decision. The demo keeps replies on your device.
+
 ## CI and deployment
 
 Pushes and pull requests run the API tests, Worker packaging and an unsigned iOS simulator build. The manual Workers workflow requires deployment credentials stored in repository secrets. For a local authenticated deploy, use `npm run deploy:demo` and `npm run deploy:docs`. Confirm that the chosen account and Worker names belong to your own deployment.
