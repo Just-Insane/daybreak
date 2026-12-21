@@ -19,6 +19,7 @@ npm run dev</pre>
   <p>Explore Inbox, weather, calendar, Feed and a sample audio episode. Mail replies, filing, tasks, saved stories and the read marker use local demo state. Reset these changes from Inbox settings. Chat stays read-only.</p>
   <h2>Connectors and actors</h2>
   <p>A connector owns the account and maps source data into app items. Actors take scoped input and return suggestions. The public Worker uses only fictional fixtures. A live deployment would add identity, account scopes and authorized source adapters.</p>
+  <p>Open a suggested reply in the demo. Who could approve sending it in a live integration? If no one responds, the draft should stay put. See the <a href="https://augmentary.systems/approvals">Augmentary Systems approval review</a> for help defining that step.</p>
   <h2>API</h2>
   <p><a href="/openapi.json">OpenAPI JSON</a> describes the routes implemented by the public demo.</p>
   <ul><li><code>GET /v1/inbox</code></li><li><code>GET /v1/feed</code></li><li><code>GET /v1/items/{id}</code></li><li><code>GET /v1/sources</code></li><li><code>POST /v1/demo/suggestions</code> for fixture drafts.</li></ul>
